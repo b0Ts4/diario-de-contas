@@ -1,4 +1,5 @@
 import base64
+import re
 from os import getenv
 from typing import Optional
 
@@ -12,6 +13,9 @@ from agno.tools.whatsapp import WhatsAppTools
 from agno.utils.log import log_error, log_info, log_warning
 from agno.utils.whatsapp import get_media_async, send_image_message_async, typing_indicator_async, upload_media_async
 
+from utils.db.engine import get_session
+from utils.db.repositories.user_repository import UserRepository
+
 from .security import validate_webhook_signature
 
 
@@ -20,6 +24,81 @@ def attach_routes(router: APIRouter, agent: Optional[Agent] = None, team: Option
         raise ValueError("Either agent or team must be provided.")
 
     whatsapp_tools = WhatsAppTools(async_mode=True)
+    intro_name_message = (
+        "Ola! \U0001F44B Eu sou o *FinanZap* \U0001F4B8. "
+        "Antes de comecarmos, qual e o seu nome?"
+    )
+
+    def _extract_name_candidate(text: str) -> Optional[str]:
+        cleaned = " ".join(text.strip().split())
+        if not cleaned:
+            return None
+
+        # Prefixos comuns quando o usuario informa o proprio nome.
+        patterns = (
+            r"^meu nome e\s+(.+)$",
+            r"^meu nome eh\s+(.+)$",
+            r"^me chamo\s+(.+)$",
+            r"^sou\s+(.+)$",
+            r"^pode me chamar de\s+(.+)$",
+            r"^chamo-me\s+(.+)$",
+        )
+
+        lowered = cleaned.lower()
+        for pattern in patterns:
+            match = re.match(pattern, lowered, flags=re.IGNORECASE)
+            if match:
+                start = match.start(1)
+                candidate = cleaned[start:].strip(" .,!?:;")
+                return _sanitize_name(candidate, prefixed=True)
+
+        return _sanitize_name(cleaned, prefixed=False)
+
+    def _sanitize_name(candidate: str, prefixed: bool) -> Optional[str]:
+        value = " ".join(candidate.strip().split())
+        if not value:
+            return None
+        if len(value) > 60:
+            return None
+        if any(char.isdigit() for char in value):
+            return None
+
+        blocked_terms = {
+            "gastei",
+            "paguei",
+            "resumo",
+            "hoje",
+            "ontem",
+            "mes",
+            "categoria",
+            "gasto",
+            "lancamentos",
+            "registro",
+        }
+        lowered = value.lower()
+        if "r$" in lowered:
+            return None
+        tokens = {token.strip(".,!?;:") for token in lowered.split()}
+        if tokens.intersection(blocked_terms):
+            return None
+
+        parts = value.split()
+        max_parts = 4 if prefixed else 3
+        if len(parts) > max_parts:
+            return None
+        if not prefixed and lowered in {"oi", "ola", "bom dia", "boa tarde", "boa noite", "tudo bem", "blz"}:
+            return None
+        if not prefixed and parts[0].lower() in {"oi", "ola", "opa", "eai"}:
+            return None
+
+        for part in parts:
+            normalized = part.replace("-", "").replace("'", "")
+            if len(normalized) < 2:
+                return None
+            if not normalized.isalpha():
+                return None
+
+        return value
 
     @router.get("/status")
     async def status():
@@ -117,6 +196,35 @@ def attach_routes(router: APIRouter, agent: Optional[Agent] = None, team: Option
             else:
                 return
 
+            session_factory = get_session()
+            with session_factory() as session:
+                users = UserRepository(session)
+                user = users.get_or_create_by_phone(phone_number)
+                user_name = (user.name or "").strip()
+
+                if not user_name:
+                    if message_type == "text":
+                        candidate_name = _extract_name_candidate(message_text)
+                        if candidate_name:
+                            user.name = candidate_name
+                            session.commit()
+                            await _send_whatsapp_message(
+                                phone_number,
+                                (
+                                    f"Prazer, *{candidate_name}*! \U00002728 "
+                                    "Eu sou o *FinanZap* \U0001F4B8. Agora me conte seu gasto "
+                                    "ou peca um resumo \U0001F60A"
+                                ),
+                            )
+                        else:
+                            session.commit()
+                            await _send_whatsapp_message(phone_number, intro_name_message)
+                        return
+
+                    session.commit()
+                    await _send_whatsapp_message(phone_number, intro_name_message)
+                    return
+
             contact_name = None
             if contacts:
                 contact_name = contacts[0].get("profile", {}).get("name")
@@ -183,7 +291,7 @@ def attach_routes(router: APIRouter, agent: Optional[Agent] = None, team: Option
             try:
                 await _send_whatsapp_message(
                     phone_number,
-                    "Nao consegui processar sua mensagem agora. Tente novamente em alguns segundos.",
+                    "Ops! \U0001F615 Nao consegui processar sua mensagem agora. Tente novamente em alguns segundos.",
                 )
             except Exception as send_error:
                 log_error(f"Error sending error message: {str(send_error)}")
