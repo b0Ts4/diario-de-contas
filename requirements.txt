@@ -1,0 +1,10 @@
+agno==2.3.13
+google-genai==1.55.0
+fastapi==0.115.8
+SQLAlchemy==2.0.41
+psycopg2-binary==2.9.10
+uvicorn~=0.34.0
+python-dotenv==1.0.1
+pydantic-settings==2.7.1
+httpx==0.28.1
+rich==14.0.0
