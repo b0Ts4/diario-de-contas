@@ -1,9 +1,11 @@
 from __future__ import annotations
 
+import os
 from datetime import date, datetime
 from decimal import Decimal, InvalidOperation
 from typing import Optional
 import unicodedata
+from urllib.parse import quote_plus
 
 from agno.run import RunContext
 from agno.tools import Toolkit
@@ -141,6 +143,7 @@ class ExpenseDiaryTools(Toolkit):
             "description": expense.description,
             "spent_at": expense.spent_at.isoformat(),
             "source_type": expense.source_type,
+            "dashboard_url": self._build_dashboard_url(phone),
         }
 
     def get_daily_summary(self, run_context: Optional[RunContext] = None, target_date: Optional[str] = None) -> dict:
@@ -260,3 +263,11 @@ class ExpenseDiaryTools(Toolkit):
             except ValueError:
                 continue
         return today.year, today.month
+
+    def _build_dashboard_url(self, phone_number: str) -> Optional[str]:
+        base_url = os.getenv("DASHBOARD_PUBLIC_URL", "").strip()
+        if not base_url:
+            return None
+
+        separator = "&" if "?" in base_url else "?"
+        return f"{base_url}{separator}phone_number={quote_plus(phone_number)}"

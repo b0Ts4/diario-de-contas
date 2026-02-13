@@ -112,6 +112,17 @@ body {
   font-size: 0.95rem;
 }
 
+.identity-box {
+  border: 1px solid #f9a8d4;
+  border-radius: 12px;
+  background: #fff;
+  padding: 10px 12px;
+  min-height: 42px;
+  display: flex;
+  align-items: center;
+  color: var(--ink-900);
+}
+
 .alert,
 .muted {
   margin-top: 14px;

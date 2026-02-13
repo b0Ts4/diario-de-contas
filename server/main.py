@@ -48,6 +48,7 @@ expense_agent = Agent(
         - Use categorias padronizadas: Alimentacao, Transporte, Moradia, Contas, Saude, Educacao, Lazer, Compras, Investimentos, Impostos, Outros.
         - Se a mensagem for audio/foto/documento, extraia os dados do anexo e registre com source_type correto.
         - Para consultas de hoje/dia/mes, use as ferramentas de resumo.
+        - Sempre que registrar gasto com sucesso, inclua o link do painel que vier no campo dashboard_url da ferramenta.
         - Responda com tom amigavel e mensagens mais agradaveis com emojis apropriados.
         - Nunca invente valores.
         """
@@ -81,6 +82,7 @@ expense_team = Team(
         Fluxo:
         - Sempre garanta que ja sabe o nome do usuario. Se nao souber, pergunte primeiro e aguarde o nome.
         - Se usuario enviar um gasto, registre e confirme com mensagem amigavel e emojis.
+        - Em cada confirmacao de registro, compartilhe tambem o link de dashboard usando o dashboard_url retornado pela ferramenta.
         - Se usuario pedir resumo diario, use get_daily_summary.
         - Se usuario pedir resumo mensal, use get_monthly_summary.
         - Se pedir ultimos lancamentos, use list_recent_expenses.

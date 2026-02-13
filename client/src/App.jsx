@@ -29,6 +29,14 @@ const PINK_COLORS = ["#ec4899", "#f472b6", "#f9a8d4", "#f43f5e", "#fb7185", "#ff
 const formatCurrency = (value) => BRL.format(Number(value || 0));
 const formatDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString("pt-BR");
 
+function getPhoneNumberFromUrl() {
+  if (typeof window === "undefined") {
+    return "";
+  }
+  const params = new URLSearchParams(window.location.search);
+  return (params.get("phone_number") || "").trim();
+}
+
 async function fetchJson(path) {
   const response = await fetch(`${API_BASE_URL}${path}`);
   if (!response.ok) {
@@ -40,31 +48,31 @@ async function fetchJson(path) {
 
 export default function App() {
   const [days, setDays] = useState(30);
-  const [selectedUser, setSelectedUser] = useState("");
-  const [users, setUsers] = useState([]);
   const [overview, setOverview] = useState(null);
   const [categories, setCategories] = useState(null);
   const [series, setSeries] = useState(null);
   const [recent, setRecent] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [phoneNumber] = useState(getPhoneNumberFromUrl());
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
     params.set("days", String(days));
-    if (selectedUser) {
-      params.set("user_id", selectedUser);
-    }
+    params.set("phone_number", phoneNumber);
     return params.toString();
-  }, [days, selectedUser]);
+  }, [days, phoneNumber]);
 
   useEffect(() => {
-    fetchJson("/dashboard/users")
-      .then((result) => setUsers(result.users || []))
-      .catch((err) => setError(err.message));
-  }, []);
+    if (!phoneNumber) {
+      setLoading(false);
+      setOverview(null);
+      setCategories(null);
+      setSeries(null);
+      setRecent([]);
+      return;
+    }
 
-  useEffect(() => {
     let isActive = true;
 
     async function loadDashboard() {
@@ -75,7 +83,7 @@ export default function App() {
           fetchJson(`/dashboard/overview?${queryString}`),
           fetchJson(`/dashboard/by-category?${queryString}`),
           fetchJson(`/dashboard/daily-series?${queryString}`),
-          fetchJson(`/dashboard/recent?limit=12${selectedUser ? `&user_id=${selectedUser}` : ""}`),
+          fetchJson(`/dashboard/recent?limit=12&phone_number=${encodeURIComponent(phoneNumber)}`),
         ]);
 
         if (!isActive) {
@@ -101,7 +109,7 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [queryString, selectedUser]);
+  }, [queryString, phoneNumber]);
 
   const categoryRows = categories?.categories || [];
   const topCategories = categoryRows.slice(0, 6);
@@ -119,7 +127,7 @@ export default function App() {
       <section className="panel filters">
         <div className="field">
           <label htmlFor="period">Periodo</label>
-          <select id="period" value={days} onChange={(event) => setDays(Number(event.target.value))}>
+          <select id="period" value={days} onChange={(event) => setDays(Number(event.target.value))} disabled={!phoneNumber}>
             {PERIOD_OPTIONS.map((option) => (
               <option key={option.value} value={option.value}>
                 {option.label}
@@ -128,22 +136,20 @@ export default function App() {
           </select>
         </div>
         <div className="field">
-          <label htmlFor="user">Usuario</label>
-          <select id="user" value={selectedUser} onChange={(event) => setSelectedUser(event.target.value)}>
-            <option value="">Todos</option>
-            {users.map((user) => (
-              <option key={user.id} value={String(user.id)}>
-                {(user.name || "Sem nome") + " - " + user.phone_number}
-              </option>
-            ))}
-          </select>
+          <label>Numero na URL</label>
+          <div className="identity-box">{phoneNumber || "Nao informado"}</div>
         </div>
       </section>
 
+      {!phoneNumber && (
+        <div className="panel muted">
+          Link invalido. Acesse com o parametro `?phone_number=5511999999999` na URL para carregar seus dados.
+        </div>
+      )}
       {error && <div className="panel alert">Nao foi possivel carregar o dashboard: {error}</div>}
-      {loading && <div className="panel muted">Carregando dados...</div>}
+      {loading && phoneNumber && <div className="panel muted">Carregando dados...</div>}
 
-      {!loading && (
+      {!loading && phoneNumber && !error && (
         <>
           <section className="kpi-grid">
             <article className="panel kpi">
@@ -252,7 +258,7 @@ export default function App() {
                     <th>Descricao</th>
                     <th>Categoria</th>
                     <th>Valor</th>
-                    <th>Usuario</th>
+                    <th>Origem</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -262,7 +268,7 @@ export default function App() {
                       <td>{item.description}</td>
                       <td>{item.category}</td>
                       <td>{formatCurrency(item.amount)}</td>
-                      <td>{item.user.name || item.user.phone_number}</td>
+                      <td>{item.source_type}</td>
                     </tr>
                   ))}
                   {recent.length === 0 && (

@@ -66,6 +66,9 @@ WHATSAPP_APP_SECRET=<seu_app_secret>
 APP_ENV=development
 GOOGLE_API_KEY=<sua_google_api_key>
 DATABASE_URL=postgresql+psycopg2://postgres:postgres@localhost:5432/diario_contas
+
+# URL publica do frontend para compartilhar no WhatsApp
+DASHBOARD_PUBLIC_URL=https://seu-client.up.railway.app
 ```
 
 ## Executando local
@@ -141,8 +144,14 @@ Passos:
 - `GET /whatsapp/status` -> status da interface
 - `GET /whatsapp/webhook` -> verificacao do webhook
 - `POST /whatsapp/webhook` -> recebimento de mensagens
-- `GET /dashboard/overview` -> resumo geral do periodo
-- `GET /dashboard/by-category` -> distribuicao por categoria
-- `GET /dashboard/daily-series` -> serie diaria de gastos
-- `GET /dashboard/recent` -> ultimos lancamentos
-- `GET /dashboard/users` -> usuarios para filtro no painel
+- `GET /dashboard/overview?days=30&phone_number=5511999999999`
+- `GET /dashboard/by-category?days=30&phone_number=5511999999999`
+- `GET /dashboard/daily-series?days=30&phone_number=5511999999999`
+- `GET /dashboard/recent?limit=12&phone_number=5511999999999`
+- `GET /dashboard/users?phone_number=5511999999999`
+
+## Link compartilhado no WhatsApp
+
+A cada gasto registrado com sucesso, o bot compartilha o link do dashboard contendo:
+
+- `?phone_number=<numero_do_usuario>`

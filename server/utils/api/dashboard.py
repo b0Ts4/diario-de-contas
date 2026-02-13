@@ -2,9 +2,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from decimal import Decimal
-from typing import Optional
 
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
 from utils.db.engine import get_session
@@ -23,6 +22,31 @@ def _as_float(value: Decimal | int | float | None) -> float:
     return float(value)
 
 
+def _normalize_phone(phone_number: str) -> str:
+    normalized = "".join(ch for ch in (phone_number or "").strip() if ch.isdigit())
+    if len(normalized) < 8:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="phone_number invalido",
+        )
+    return normalized
+
+
+def _resolve_user(phone_number: str) -> dict:
+    normalized_phone = _normalize_phone(phone_number)
+
+    session_factory = get_session()
+    with session_factory() as session:
+        stmt = select(User).where(User.phone_number == normalized_phone)
+        user = session.execute(stmt).scalar_one_or_none()
+        if user is None:
+            raise HTTPException(
+                status_code=status.HTTP_404_NOT_FOUND,
+                detail="usuario nao encontrado para o phone_number informado",
+            )
+        return {"id": user.id, "name": user.name, "phone_number": user.phone_number}
+
+
 def _period(days: int) -> tuple[date, date]:
     end_date = date.today()
     start_date = end_date - timedelta(days=days - 1)
@@ -30,8 +54,12 @@ def _period(days: int) -> tuple[date, date]:
 
 
 @dashboard_router.get("/overview")
-def get_overview(days: int = Query(30, ge=1, le=365), user_id: Optional[int] = Query(None, ge=1)) -> dict:
+def get_overview(
+    phone_number: str = Query(..., min_length=8, max_length=32),
+    days: int = Query(30, ge=1, le=365),
+) -> dict:
     safe_days = _coerce_days(days)
+    user = _resolve_user(phone_number)
     start_date, end_date = _period(safe_days)
 
     previous_end = start_date - timedelta(days=1)
@@ -39,11 +67,12 @@ def get_overview(days: int = Query(30, ge=1, le=365), user_id: Optional[int] = Q
 
     session_factory = get_session()
     with session_factory() as session:
-        current_filters = [Expense.spent_at >= start_date, Expense.spent_at <= end_date]
-        previous_filters = [Expense.spent_at >= previous_start, Expense.spent_at <= previous_end]
-        if user_id:
-            current_filters.append(Expense.user_id == user_id)
-            previous_filters.append(Expense.user_id == user_id)
+        current_filters = [Expense.user_id == user["id"], Expense.spent_at >= start_date, Expense.spent_at <= end_date]
+        previous_filters = [
+            Expense.user_id == user["id"],
+            Expense.spent_at >= previous_start,
+            Expense.spent_at <= previous_end,
+        ]
 
         current_totals_stmt = select(
             func.coalesce(func.sum(Expense.amount), 0).label("total"),
@@ -77,6 +106,7 @@ def get_overview(days: int = Query(30, ge=1, le=365), user_id: Optional[int] = Q
 
     return {
         "period": {"days": safe_days, "start_date": start_date.isoformat(), "end_date": end_date.isoformat()},
+        "user": user,
         "totals": {
             "amount": round(current_total, 2),
             "transactions": transactions,
@@ -91,15 +121,17 @@ def get_overview(days: int = Query(30, ge=1, le=365), user_id: Optional[int] = Q
 
 
 @dashboard_router.get("/by-category")
-def get_by_category(days: int = Query(30, ge=1, le=365), user_id: Optional[int] = Query(None, ge=1)) -> dict:
+def get_by_category(
+    phone_number: str = Query(..., min_length=8, max_length=32),
+    days: int = Query(30, ge=1, le=365),
+) -> dict:
     safe_days = _coerce_days(days)
+    user = _resolve_user(phone_number)
     start_date, end_date = _period(safe_days)
 
     session_factory = get_session()
     with session_factory() as session:
-        filters = [Expense.spent_at >= start_date, Expense.spent_at <= end_date]
-        if user_id:
-            filters.append(Expense.user_id == user_id)
+        filters = [Expense.user_id == user["id"], Expense.spent_at >= start_date, Expense.spent_at <= end_date]
 
         rows_stmt = (
             select(
@@ -130,21 +162,24 @@ def get_by_category(days: int = Query(30, ge=1, le=365), user_id: Optional[int] 
 
     return {
         "period": {"days": safe_days, "start_date": start_date.isoformat(), "end_date": end_date.isoformat()},
+        "user": user,
         "total_amount": round(total_amount, 2),
         "categories": categories,
     }
 
 
 @dashboard_router.get("/daily-series")
-def get_daily_series(days: int = Query(30, ge=1, le=365), user_id: Optional[int] = Query(None, ge=1)) -> dict:
+def get_daily_series(
+    phone_number: str = Query(..., min_length=8, max_length=32),
+    days: int = Query(30, ge=1, le=365),
+) -> dict:
     safe_days = _coerce_days(days)
+    user = _resolve_user(phone_number)
     start_date, end_date = _period(safe_days)
 
     session_factory = get_session()
     with session_factory() as session:
-        filters = [Expense.spent_at >= start_date, Expense.spent_at <= end_date]
-        if user_id:
-            filters.append(Expense.user_id == user_id)
+        filters = [Expense.user_id == user["id"], Expense.spent_at >= start_date, Expense.spent_at <= end_date]
 
         rows_stmt = (
             select(Expense.spent_at.label("spent_at"), func.coalesce(func.sum(Expense.amount), 0).label("total"))
@@ -163,12 +198,18 @@ def get_daily_series(days: int = Query(30, ge=1, le=365), user_id: Optional[int]
 
     return {
         "period": {"days": safe_days, "start_date": start_date.isoformat(), "end_date": end_date.isoformat()},
+        "user": user,
         "series": series,
     }
 
 
 @dashboard_router.get("/recent")
-def get_recent(limit: int = Query(12, ge=1, le=100), user_id: Optional[int] = Query(None, ge=1)) -> dict:
+def get_recent(
+    phone_number: str = Query(..., min_length=8, max_length=32),
+    limit: int = Query(12, ge=1, le=100),
+) -> dict:
+    user = _resolve_user(phone_number)
+
     session_factory = get_session()
     with session_factory() as session:
         stmt = (
@@ -185,11 +226,10 @@ def get_recent(limit: int = Query(12, ge=1, le=100), user_id: Optional[int] = Qu
                 User.phone_number.label("phone_number"),
             )
             .join(User, User.id == Expense.user_id)
+            .where(Expense.user_id == user["id"])
             .order_by(Expense.spent_at.desc(), Expense.id.desc())
             .limit(limit)
         )
-        if user_id:
-            stmt = stmt.where(Expense.user_id == user_id)
         rows = session.execute(stmt).all()
 
     expenses = [
@@ -206,11 +246,13 @@ def get_recent(limit: int = Query(12, ge=1, le=100), user_id: Optional[int] = Qu
         for row in rows
     ]
 
-    return {"count": len(expenses), "expenses": expenses}
+    return {"user": user, "count": len(expenses), "expenses": expenses}
 
 
 @dashboard_router.get("/users")
-def get_users() -> dict:
+def get_users(phone_number: str = Query(..., min_length=8, max_length=32)) -> dict:
+    user = _resolve_user(phone_number)
+
     session_factory = get_session()
     with session_factory() as session:
         stmt = (
@@ -222,19 +264,23 @@ def get_users() -> dict:
                 func.coalesce(func.sum(Expense.amount), 0).label("total_amount"),
             )
             .outerjoin(Expense, Expense.user_id == User.id)
+            .where(User.id == user["id"])
             .group_by(User.id, User.name, User.phone_number)
-            .order_by(User.id.asc())
         )
-        rows = session.execute(stmt).all()
+        row = session.execute(stmt).first()
 
-    users = [
-        {
-            "id": row.id,
-            "name": row.name,
-            "phone_number": row.phone_number,
-            "transactions": int(row.transactions or 0),
-            "total_amount": round(_as_float(row.total_amount), 2),
-        }
-        for row in rows
-    ]
-    return {"count": len(users), "users": users}
+    if not row:
+        return {"count": 0, "users": []}
+
+    return {
+        "count": 1,
+        "users": [
+            {
+                "id": row.id,
+                "name": row.name,
+                "phone_number": row.phone_number,
+                "transactions": int(row.transactions or 0),
+                "total_amount": round(_as_float(row.total_amount), 2),
+            }
+        ],
+    }

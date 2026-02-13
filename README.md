@@ -34,10 +34,24 @@ Por padrao:
 
 Se precisar mudar a URL da API no frontend, crie `client/.env` baseado em `client/.env.example`.
 
+## Isolamento por usuario
+
+O dashboard usa o `phone_number` da query na URL para filtrar os dados.
+
+1. Configure no `server/.env`:
+
+```env
+DASHBOARD_PUBLIC_URL=https://seu-client.up.railway.app
+```
+
+2. O bot envia o link de dashboard no WhatsApp a cada registro:
+
+`https://seu-client.up.railway.app?phone_number=5511999999999`
+
 ## Endpoints do dashboard
 
-- `GET /dashboard/overview?days=30&user_id=1`
-- `GET /dashboard/by-category?days=30&user_id=1`
-- `GET /dashboard/daily-series?days=30&user_id=1`
-- `GET /dashboard/recent?limit=12&user_id=1`
-- `GET /dashboard/users`
+- `GET /dashboard/overview?days=30&phone_number=5511999999999`
+- `GET /dashboard/by-category?days=30&phone_number=5511999999999`
+- `GET /dashboard/daily-series?days=30&phone_number=5511999999999`
+- `GET /dashboard/recent?limit=12&phone_number=5511999999999`
+- `GET /dashboard/users?phone_number=5511999999999`
