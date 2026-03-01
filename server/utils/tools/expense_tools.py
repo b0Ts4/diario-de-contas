@@ -13,6 +13,7 @@ from sqlalchemy.exc import IntegrityError
 
 from utils.db.engine import get_session
 from utils.db.repositories.expense_repository import ExpenseRepository
+from utils.db.repositories.label_repository import LabelRepository
 from utils.db.repositories.user_repository import UserRepository
 
 
@@ -42,6 +43,12 @@ class ExpenseDiaryTools(Toolkit):
     }
 
     SOURCE_TYPES = {"text", "audio", "image", "document", "video"}
+    MOTIVATIONAL_MESSAGES = (
+        "Parabens! Voce e fera no controle financeiro! 🚀",
+        "Excelente registro! Cada passo conta para sua liberdade financeira! 💪",
+        "Mandou bem! Organizacao hoje, tranquilidade amanha! ✨",
+        "Top demais! Seu diario financeiro esta ficando afiado! 🔥",
+    )
 
     def __init__(self, **kwargs):
         super().__init__(
@@ -49,12 +56,16 @@ class ExpenseDiaryTools(Toolkit):
             tools=[
                 self.set_user_name,
                 self.register_expense,
+                self.create_label,
+                self.list_labels,
+                self.assign_label_to_last_expense,
+                self.assign_label_to_last_expense_by_index,
                 self.get_daily_summary,
                 self.get_monthly_summary,
                 self.list_recent_expenses,
             ],
             instructions=(
-                "Ferramentas para registrar gastos no diario financeiro e consultar resumos por usuario (telefone)."
+                "Ferramentas para registrar gastos, motivar o usuario, gerenciar labels e consultar resumos por usuario (telefone)."
             ),
             **kwargs,
         )
@@ -144,6 +155,142 @@ class ExpenseDiaryTools(Toolkit):
             "spent_at": expense.spent_at.isoformat(),
             "source_type": expense.source_type,
             "dashboard_url": self._build_dashboard_url(phone),
+            "motivational_message": self._get_motivational_message(expense.id),
+            "label_assignment_prompt": (
+                "Quer atribuir uma label para esta venda? "
+                "Se quiser, me diga a label ou diga 'sim' para eu te mostrar suas labels."
+            ),
+        }
+
+    def create_label(self, name: str, run_context: Optional[RunContext] = None) -> dict:
+        phone = self._get_phone(run_context)
+        if not phone:
+            return {"ok": False, "error": "telefone do usuario nao encontrado no contexto"}
+
+        normalized_name = self._normalize_label_name(name)
+        if not normalized_name:
+            return {"ok": False, "error": "nome da label invalido"}
+
+        session_factory = get_session()
+        with session_factory() as session:
+            users = UserRepository(session)
+            labels = LabelRepository(session)
+            user = users.get_or_create_by_phone(phone)
+
+            existing = labels.get_by_name(user_id=user.id, name=normalized_name)
+            created = False
+            if existing is None:
+                existing = labels.create(user_id=user.id, name=normalized_name)
+                created = True
+
+            session.commit()
+            session.refresh(existing)
+
+        return {
+            "ok": True,
+            "phone_number": phone,
+            "label": {"id": existing.id, "name": existing.name},
+            "created": created,
+        }
+
+    def list_labels(self, run_context: Optional[RunContext] = None) -> dict:
+        phone = self._get_phone(run_context)
+        if not phone:
+            return {"ok": False, "error": "telefone do usuario nao encontrado no contexto"}
+
+        session_factory = get_session()
+        with session_factory() as session:
+            users = UserRepository(session)
+            labels = LabelRepository(session)
+            user = users.get_or_create_by_phone(phone)
+            rows = labels.list_by_user(user_id=user.id)
+
+        return {
+            "ok": True,
+            "phone_number": phone,
+            "count": len(rows),
+            "labels": [
+                {"index": idx + 1, "id": label.id, "name": label.name}
+                for idx, label in enumerate(rows)
+            ],
+        }
+
+    def assign_label_to_last_expense(self, label_name: str, run_context: Optional[RunContext] = None) -> dict:
+        phone = self._get_phone(run_context)
+        if not phone:
+            return {"ok": False, "error": "telefone do usuario nao encontrado no contexto"}
+
+        normalized_name = self._normalize_label_name(label_name)
+        if not normalized_name:
+            return {"ok": False, "error": "nome da label invalido"}
+
+        session_factory = get_session()
+        with session_factory() as session:
+            users = UserRepository(session)
+            expenses = ExpenseRepository(session)
+            labels = LabelRepository(session)
+            user = users.get_or_create_by_phone(phone)
+
+            latest_expense = expenses.get_latest(user_id=user.id)
+            if latest_expense is None:
+                return {"ok": False, "error": "nenhum gasto encontrado para atribuir label"}
+
+            label = labels.get_by_name(user_id=user.id, name=normalized_name)
+            created = False
+            if label is None:
+                label = labels.create(user_id=user.id, name=normalized_name)
+                created = True
+
+            expenses.set_label(expense_id=latest_expense.id, label_id=label.id)
+            session.commit()
+
+        return {
+            "ok": True,
+            "phone_number": phone,
+            "expense_id": latest_expense.id,
+            "label": {"id": label.id, "name": label.name},
+            "label_created": created,
+        }
+
+    def assign_label_to_last_expense_by_index(self, label_index: int, run_context: Optional[RunContext] = None) -> dict:
+        phone = self._get_phone(run_context)
+        if not phone:
+            return {"ok": False, "error": "telefone do usuario nao encontrado no contexto"}
+
+        if label_index < 1:
+            return {"ok": False, "error": "indice de label invalido"}
+
+        session_factory = get_session()
+        with session_factory() as session:
+            users = UserRepository(session)
+            expenses = ExpenseRepository(session)
+            labels = LabelRepository(session)
+            user = users.get_or_create_by_phone(phone)
+
+            latest_expense = expenses.get_latest(user_id=user.id)
+            if latest_expense is None:
+                return {"ok": False, "error": "nenhum gasto encontrado para atribuir label"}
+
+            label = labels.get_by_index(user_id=user.id, index=label_index)
+            if label is None:
+                available = labels.list_by_user(user_id=user.id)
+                return {
+                    "ok": False,
+                    "error": "indice de label nao encontrado",
+                    "available_labels": [
+                        {"index": idx + 1, "id": item.id, "name": item.name}
+                        for idx, item in enumerate(available)
+                    ],
+                }
+
+            expenses.set_label(expense_id=latest_expense.id, label_id=label.id)
+            session.commit()
+
+        return {
+            "ok": True,
+            "phone_number": phone,
+            "expense_id": latest_expense.id,
+            "label": {"id": label.id, "name": label.name, "index": label_index},
         }
 
     def get_daily_summary(self, run_context: Optional[RunContext] = None, target_date: Optional[str] = None) -> dict:
@@ -271,3 +418,15 @@ class ExpenseDiaryTools(Toolkit):
 
         separator = "&" if "?" in base_url else "?"
         return f"{base_url}{separator}phone_number={quote_plus(phone_number)}"
+
+    def _normalize_label_name(self, label_name: str) -> str:
+        cleaned = " ".join((label_name or "").strip().split())
+        if not cleaned:
+            return ""
+        if len(cleaned) > 60:
+            cleaned = cleaned[:60].strip()
+        return cleaned
+
+    def _get_motivational_message(self, expense_id: int) -> str:
+        index = (expense_id - 1) % len(self.MOTIVATIONAL_MESSAGES)
+        return self.MOTIVATIONAL_MESSAGES[index]

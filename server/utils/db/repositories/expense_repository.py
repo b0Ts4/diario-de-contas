@@ -7,7 +7,7 @@ from typing import Optional
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from utils.db.models import Expense
+from utils.db.models import Expense, ExpenseLabel
 
 
 class ExpenseRepository:
@@ -50,6 +50,28 @@ class ExpenseRepository:
             .limit(limit)
         )
         return list(self.session.execute(stmt).scalars().all())
+
+    def get_latest(self, user_id: int) -> Optional[Expense]:
+        stmt = (
+            select(Expense)
+            .where(Expense.user_id == user_id)
+            .order_by(Expense.spent_at.desc(), Expense.id.desc())
+            .limit(1)
+        )
+        return self.session.execute(stmt).scalar_one_or_none()
+
+    def set_label(self, expense_id: int, label_id: int) -> ExpenseLabel:
+        stmt = select(ExpenseLabel).where(ExpenseLabel.expense_id == expense_id)
+        expense_label = self.session.execute(stmt).scalar_one_or_none()
+        if expense_label is None:
+            expense_label = ExpenseLabel(expense_id=expense_id, label_id=label_id)
+            self.session.add(expense_label)
+            self.session.flush()
+            return expense_label
+
+        expense_label.label_id = label_id
+        self.session.flush()
+        return expense_label
 
     def get_daily_totals(self, user_id: int, target_date: date) -> dict:
         total_stmt = select(func.coalesce(func.sum(Expense.amount), 0)).where(

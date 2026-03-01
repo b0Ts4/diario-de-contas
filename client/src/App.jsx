@@ -257,6 +257,7 @@ export default function App() {
                     <th>Data</th>
                     <th>Descricao</th>
                     <th>Categoria</th>
+                    <th>Label</th>
                     <th>Valor</th>
                     <th>Origem</th>
                   </tr>
@@ -267,13 +268,14 @@ export default function App() {
                       <td>{formatDate(item.spent_at)}</td>
                       <td>{item.description}</td>
                       <td>{item.category}</td>
+                      <td>{item.label_name || "-"}</td>
                       <td>{formatCurrency(item.amount)}</td>
                       <td>{item.source_type}</td>
                     </tr>
                   ))}
                   {recent.length === 0 && (
                     <tr>
-                      <td colSpan={5} className="muted">
+                      <td colSpan={6} className="muted">
                         Nenhum lancamento encontrado.
                       </td>
                     </tr>

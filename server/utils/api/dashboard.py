@@ -7,7 +7,7 @@ from fastapi import APIRouter, HTTPException, Query, status
 from sqlalchemy import func, select
 
 from utils.db.engine import get_session
-from utils.db.models import Expense, User
+from utils.db.models import Expense, ExpenseLabel, Label, User
 
 dashboard_router = APIRouter(prefix="/dashboard", tags=["Dashboard"])
 
@@ -224,8 +224,11 @@ def get_recent(
                 User.id.label("user_id"),
                 User.name.label("user_name"),
                 User.phone_number.label("phone_number"),
+                Label.name.label("label_name"),
             )
             .join(User, User.id == Expense.user_id)
+            .outerjoin(ExpenseLabel, ExpenseLabel.expense_id == Expense.id)
+            .outerjoin(Label, Label.id == ExpenseLabel.label_id)
             .where(Expense.user_id == user["id"])
             .order_by(Expense.spent_at.desc(), Expense.id.desc())
             .limit(limit)
@@ -241,6 +244,7 @@ def get_recent(
             "currency": row.currency,
             "source_type": row.source_type,
             "spent_at": row.spent_at.isoformat(),
+            "label_name": row.label_name,
             "user": {"id": row.user_id, "name": row.user_name, "phone_number": row.phone_number},
         }
         for row in rows

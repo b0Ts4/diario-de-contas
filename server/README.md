@@ -14,6 +14,7 @@ As despesas ficam persistidas em PostgreSQL com data, categoria, valor e descric
 
 - Cadastro automatico de usuario por telefone.
 - Registro de gasto com categoria padrao.
+- Labels personalizadas por usuario para classificar vendas.
 - Resumo diario por categoria.
 - Resumo mensal por categoria.
 - Listagem de lancamentos recentes.
@@ -155,3 +156,12 @@ Passos:
 A cada gasto registrado com sucesso, o bot compartilha o link do dashboard contendo:
 
 - `?phone_number=<numero_do_usuario>`
+
+## Fluxo de label apos registro
+
+1. Usuario registra o gasto.
+2. Bot confirma com mensagem motivacional.
+3. Bot compartilha link do dashboard.
+4. Bot pergunta se quer atribuir label na venda.
+5. Se nao houver labels, bot cria a nova label informada e atribui na ultima venda.
+6. Se houver labels, bot mostra numeradas e atribui pela opcao escolhida.

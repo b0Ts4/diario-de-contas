@@ -48,6 +48,16 @@ DASHBOARD_PUBLIC_URL=https://seu-client.up.railway.app
 
 `https://seu-client.up.railway.app?phone_number=5511999999999`
 
+## Labels por operacao
+
+Depois de cada registro, o bot:
+
+1. envia mensagem motivacional;
+2. compartilha o link do dashboard;
+3. pergunta se o usuario quer atribuir label na venda;
+4. se nao houver labels, cria a label informada e ja vincula;
+5. se houver labels, mostra numeradas e atribui pela opcao escolhida.
+
 ## Endpoints do dashboard
 
 - `GET /dashboard/overview?days=30&phone_number=5511999999999`
