@@ -144,6 +144,7 @@ export default function App() {
   const [series, setSeries] = useState(null);
   const [expensesData, setExpensesData] = useState({ expenses: [], available_months: [], selected_month: "", count: 0, total_amount: 0 });
   const [selectedMonth, setSelectedMonth] = useState("");
+  const [selectedLabel, setSelectedLabel] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [phoneNumber] = useState(getPhoneNumberFromUrl());
@@ -240,13 +241,32 @@ export default function App() {
   };
   const expenses = expensesData?.expenses || [];
   const availableMonths = expensesData?.available_months || [];
+  const availableLabels = useMemo(
+    () =>
+      Array.from(new Set(expenses.map((item) => item.label_name).filter(Boolean))).sort((left, right) =>
+        left.localeCompare(right, "pt-BR")
+      ),
+    [expenses]
+  );
+  const filteredExpenses = useMemo(
+    () => expenses.filter((item) => !selectedLabel || item.label_name === selectedLabel),
+    [expenses, selectedLabel]
+  );
   const selectedMonthLabel = formatMonthLabel(expensesData?.selected_month || selectedMonth);
-  const averageExpense = expenses.length > 0 ? expensesData.total_amount / expenses.length : 0;
-  const uniqueCategories = new Set(expenses.map((item) => item.category)).size;
+  const filteredTotalAmount = filteredExpenses.reduce((total, item) => total + Number(item.amount || 0), 0);
+  const averageExpense = filteredExpenses.length > 0 ? filteredTotalAmount / filteredExpenses.length : 0;
+  const uniqueCategories = new Set(filteredExpenses.map((item) => item.category)).size;
+
+  useEffect(() => {
+    if (selectedLabel && !availableLabels.includes(selectedLabel)) {
+      setSelectedLabel("");
+    }
+  }, [availableLabels, selectedLabel]);
+
   const groupedExpenses = useMemo(() => {
     const groups = [];
 
-    expenses.forEach((item) => {
+    filteredExpenses.forEach((item) => {
       const lastGroup = groups[groups.length - 1];
       if (!lastGroup || lastGroup.date !== item.spent_at) {
         groups.push({
@@ -262,7 +282,7 @@ export default function App() {
     });
 
     return groups;
-  }, [expenses]);
+  }, [filteredExpenses]);
 
   return (
     <div className="page" style={themeStyle}>
@@ -430,14 +450,31 @@ export default function App() {
                 </select>
               </div>
 
+              <div className="field">
+                <label htmlFor="label-filter">Filtrar por label</label>
+                <select
+                  id="label-filter"
+                  value={selectedLabel}
+                  onChange={(event) => setSelectedLabel(event.target.value)}
+                  disabled={availableLabels.length === 0}
+                >
+                  <option value="">Todas as labels</option>
+                  {availableLabels.map((label) => (
+                    <option key={label} value={label}>
+                      {label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
               <div className="expense-stat-grid">
                 <article className="expense-stat">
-                  <span>Total do mes</span>
-                  <strong>{formatCurrency(expensesData.total_amount)}</strong>
+                  <span>Total exibido</span>
+                  <strong>{formatCurrency(filteredTotalAmount)}</strong>
                 </article>
                 <article className="expense-stat">
-                  <span>Lancamentos</span>
-                  <strong>{expensesData.count}</strong>
+                  <span>Lancamentos exibidos</span>
+                  <strong>{filteredExpenses.length}</strong>
                 </article>
                 <article className="expense-stat">
                   <span>Ticket medio</span>
@@ -450,7 +487,7 @@ export default function App() {
               </div>
 
               <p className="expense-summary-note">
-                Navegue por um mes por vez. Os lancamentos aparecem agrupados por dia para facilitar conferencia e leitura rapida.
+                Navegue por um mes por vez e refine a lista por label. Os lancamentos aparecem agrupados por dia para facilitar conferencia e leitura rapida.
               </p>
             </aside>
 
@@ -460,13 +497,13 @@ export default function App() {
                   <p className="section-eyebrow">Timeline financeira</p>
                   <h2>Todos os lancamentos</h2>
                 </div>
-                <span>{expenses.length > 0 ? `${expensesData.count} itens encontrados` : "Sem movimentacao no periodo"}</span>
+                <span>{filteredExpenses.length > 0 ? `${filteredExpenses.length} itens encontrados` : "Sem movimentacao no periodo"}</span>
               </div>
 
               {groupedExpenses.length === 0 ? (
                 <div className="empty-expenses">
                   <strong>Nenhum lancamento encontrado</strong>
-                  <p>Selecione outro mes para visualizar despesas ja registradas.</p>
+                  <p>Ajuste o filtro de label ou selecione outro mes para visualizar despesas registradas.</p>
                 </div>
               ) : (
                 <div className="expense-groups">
