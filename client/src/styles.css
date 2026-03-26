@@ -1,15 +1,21 @@
 :root {
-  --rose-50: #fff1f8;
-  --rose-100: #ffe2f0;
-  --rose-200: #ffc8e2;
-  --rose-300: #ff9dca;
-  --rose-500: #ec4899;
-  --rose-600: #db2777;
-  --rose-700: #be185d;
-  --ink-900: #4a044e;
-  --ink-700: #701a75;
-  --card: rgba(255, 255, 255, 0.78);
-  --border: rgba(236, 72, 153, 0.22);
+  --accent-50: #fff8fb;
+  --accent-100: #fdeef5;
+  --accent-200: #f7d9e8;
+  --accent-300: #efb8d3;
+  --accent-500: #d970a7;
+  --accent-600: #c25791;
+  --accent-700: #9f3f72;
+  --ink-900: #432132;
+  --ink-700: #6b4055;
+  --card: rgba(255, 255, 255, 0.9);
+  --border: rgba(217, 112, 167, 0.16);
+  --shadow: rgba(67, 33, 50, 0.05);
+  --hero-start: #fff8fb;
+  --hero-mid: #fbeef4;
+  --hero-end: #f6e1eb;
+  --gradient-a: rgba(247, 217, 232, 0.34);
+  --gradient-b: rgba(253, 238, 245, 0.8);
 }
 
 * {
@@ -22,9 +28,9 @@ body {
   font-family: "Outfit", sans-serif;
   color: var(--ink-900);
   background:
-    radial-gradient(circle at 10% 20%, rgba(251, 207, 232, 0.7) 0, rgba(251, 207, 232, 0) 36%),
-    radial-gradient(circle at 82% 8%, rgba(252, 231, 243, 0.95) 0, rgba(252, 231, 243, 0) 42%),
-    linear-gradient(135deg, #fff7fc 0%, #ffeaf5 46%, #ffe4f1 100%);
+    radial-gradient(circle at 10% 20%, var(--gradient-a) 0, rgba(255, 255, 255, 0) 36%),
+    radial-gradient(circle at 82% 8%, var(--gradient-b) 0, rgba(255, 255, 255, 0) 42%),
+    linear-gradient(135deg, color-mix(in srgb, var(--accent-50) 82%, white) 0%, color-mix(in srgb, var(--accent-100) 56%, white) 46%, #ffffff 100%);
 }
 
 .page {
@@ -38,8 +44,9 @@ body {
   padding: 32px 28px;
   border-radius: 24px;
   overflow: hidden;
-  background: linear-gradient(125deg, #ffd6eb 0%, #ffc2e0 38%, #ffb1d6 100%);
-  box-shadow: 0 22px 40px rgba(190, 24, 93, 0.18);
+  background: linear-gradient(125deg, var(--hero-start) 0%, var(--hero-mid) 38%, var(--hero-end) 100%);
+  border: 1px solid color-mix(in srgb, var(--accent-200) 55%, white);
+  box-shadow: 0 14px 30px color-mix(in srgb, var(--accent-700) 8%, transparent);
   animation: reveal 420ms ease;
 }
 
@@ -51,7 +58,7 @@ body {
   right: -100px;
   top: -150px;
   border-radius: 999px;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.5);
 }
 
 .hero-label {
@@ -76,10 +83,10 @@ body {
 
 .panel {
   background: var(--card);
-  backdrop-filter: blur(3px);
+  backdrop-filter: blur(8px);
   border: 1px solid var(--border);
   border-radius: 18px;
-  box-shadow: 0 10px 26px rgba(236, 72, 153, 0.08);
+  box-shadow: 0 8px 24px var(--shadow);
 }
 
 .filters {
@@ -103,9 +110,9 @@ body {
 
 .field select {
   appearance: none;
-  border: 1px solid #f9a8d4;
+  border: 1px solid var(--accent-300);
   border-radius: 12px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.96);
   color: var(--ink-900);
   padding: 10px 12px;
   font-family: inherit;
@@ -113,9 +120,9 @@ body {
 }
 
 .identity-box {
-  border: 1px solid #f9a8d4;
+  border: 1px solid var(--accent-300);
   border-radius: 12px;
-  background: #fff;
+  background: rgba(255, 255, 255, 0.96);
   padding: 10px 12px;
   min-height: 42px;
   display: flex;
@@ -216,7 +223,7 @@ body {
 
 .section-eyebrow {
   margin: 0 0 6px;
-  color: var(--rose-600);
+  color: var(--accent-600);
   font-size: 0.78rem;
   letter-spacing: 0.08em;
   text-transform: uppercase;
@@ -232,8 +239,8 @@ body {
 .month-badge {
   padding: 8px 12px;
   border-radius: 999px;
-  background: linear-gradient(135deg, rgba(236, 72, 153, 0.12), rgba(190, 24, 93, 0.18));
-  color: var(--rose-700);
+  background: linear-gradient(135deg, color-mix(in srgb, var(--accent-500) 12%, white), color-mix(in srgb, var(--accent-700) 18%, white));
+  color: var(--accent-700);
   font-size: 0.84rem;
   font-weight: 700;
 }
@@ -247,8 +254,8 @@ body {
 .expense-stat {
   padding: 14px;
   border-radius: 16px;
-  background: rgba(255, 255, 255, 0.86);
-  border: 1px solid rgba(249, 168, 212, 0.9);
+  background: rgba(255, 255, 255, 0.98);
+  border: 1px solid color-mix(in srgb, var(--accent-200) 70%, white);
   display: grid;
   gap: 6px;
 }
@@ -283,15 +290,15 @@ body {
 
 .expense-group {
   border-radius: 18px;
-  border: 1px solid rgba(249, 168, 212, 0.7);
-  background: rgba(255, 255, 255, 0.72);
+  border: 1px solid color-mix(in srgb, var(--accent-200) 56%, white);
+  background: rgba(255, 255, 255, 0.88);
   overflow: hidden;
 }
 
 .expense-group-header {
   padding: 16px 18px;
-  background: linear-gradient(180deg, rgba(255, 241, 248, 0.92), rgba(255, 255, 255, 0.8));
-  border-bottom: 1px solid rgba(249, 168, 212, 0.6);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-50) 52%, white), rgba(255, 255, 255, 0.94));
+  border-bottom: 1px solid color-mix(in srgb, var(--accent-200) 60%, white);
 }
 
 .expense-group-header strong {
@@ -303,7 +310,7 @@ body {
 }
 
 .expense-item + .expense-item {
-  border-top: 1px solid rgba(251, 207, 232, 0.8);
+  border-top: 1px solid color-mix(in srgb, var(--accent-200) 80%, white);
 }
 
 .expense-item {
@@ -338,19 +345,19 @@ body {
 }
 
 .pill-category {
-  background: rgba(236, 72, 153, 0.12);
-  color: var(--rose-700);
+  background: color-mix(in srgb, var(--accent-500) 10%, white);
+  color: var(--accent-700);
 }
 
 .pill-label {
-  background: rgba(74, 4, 78, 0.08);
+  background: rgba(67, 33, 50, 0.06);
   color: var(--ink-900);
 }
 
 .pill-source {
-  background: rgba(255, 255, 255, 0.92);
-  color: rgba(112, 26, 117, 0.82);
-  border: 1px solid rgba(249, 168, 212, 0.8);
+  background: rgba(255, 255, 255, 0.98);
+  color: color-mix(in srgb, var(--ink-700) 88%, white);
+  border: 1px solid color-mix(in srgb, var(--accent-200) 75%, white);
 }
 
 .expense-value {
@@ -364,8 +371,8 @@ body {
   border-radius: 18px;
   padding: 28px 20px;
   text-align: center;
-  background: linear-gradient(180deg, rgba(255, 241, 248, 0.7), rgba(255, 255, 255, 0.85));
-  border: 1px dashed rgba(236, 72, 153, 0.35);
+  background: linear-gradient(180deg, color-mix(in srgb, var(--accent-50) 70%, white), rgba(255, 255, 255, 0.85));
+  border: 1px dashed color-mix(in srgb, var(--accent-500) 35%, white);
 }
 
 .empty-expenses strong,

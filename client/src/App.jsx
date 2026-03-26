@@ -24,7 +24,77 @@ const PERIOD_OPTIONS = [
   { label: "180 dias", value: 180 },
 ];
 
-const PINK_COLORS = ["#ec4899", "#f472b6", "#f9a8d4", "#f43f5e", "#fb7185", "#ff8fab", "#ffb3c6", "#ffc2d1"];
+const THEME_OPTIONS = [
+  {
+    value: "rose",
+    label: "Rosa",
+    colors: {
+      accent50: "#fff8fb",
+      accent100: "#fdeef5",
+      accent200: "#f7d9e8",
+      accent300: "#efb8d3",
+      accent500: "#d970a7",
+      accent600: "#c25791",
+      accent700: "#9f3f72",
+      ink900: "#432132",
+      ink700: "#6b4055",
+      border: "rgba(217, 112, 167, 0.16)",
+      shadow: "rgba(67, 33, 50, 0.05)",
+      heroStart: "#fff8fb",
+      heroMid: "#fbeef4",
+      heroEnd: "#f6e1eb",
+      gradientA: "rgba(247, 217, 232, 0.34)",
+      gradientB: "rgba(253, 238, 245, 0.8)",
+      chartPalette: ["#d970a7", "#e693bc", "#efb8d3", "#c25791", "#e7a8c8", "#f1c7dd", "#f6ddeb", "#fbeef4"],
+    },
+  },
+  {
+    value: "ocean",
+    label: "Azul",
+    colors: {
+      accent50: "#eef9ff",
+      accent100: "#d9f1ff",
+      accent200: "#b7e5ff",
+      accent300: "#80d4ff",
+      accent500: "#0ea5e9",
+      accent600: "#0284c7",
+      accent700: "#0369a1",
+      ink900: "#082f49",
+      ink700: "#0c4a6e",
+      border: "rgba(14, 165, 233, 0.22)",
+      shadow: "rgba(14, 165, 233, 0.1)",
+      heroStart: "#d8f1ff",
+      heroMid: "#bae6fd",
+      heroEnd: "#7dd3fc",
+      gradientA: "rgba(186, 230, 253, 0.7)",
+      gradientB: "rgba(224, 242, 254, 0.95)",
+      chartPalette: ["#0ea5e9", "#38bdf8", "#7dd3fc", "#0284c7", "#06b6d4", "#67e8f9", "#93c5fd", "#bae6fd"],
+    },
+  },
+  {
+    value: "forest",
+    label: "Verde",
+    colors: {
+      accent50: "#f1fdf5",
+      accent100: "#dcfce7",
+      accent200: "#bbf7d0",
+      accent300: "#86efac",
+      accent500: "#22c55e",
+      accent600: "#16a34a",
+      accent700: "#15803d",
+      ink900: "#14532d",
+      ink700: "#166534",
+      border: "rgba(34, 197, 94, 0.22)",
+      shadow: "rgba(34, 197, 94, 0.1)",
+      heroStart: "#dcfce7",
+      heroMid: "#bbf7d0",
+      heroEnd: "#86efac",
+      gradientA: "rgba(187, 247, 208, 0.72)",
+      gradientB: "rgba(220, 252, 231, 0.95)",
+      chartPalette: ["#22c55e", "#4ade80", "#86efac", "#16a34a", "#84cc16", "#bef264", "#bbf7d0", "#dcfce7"],
+    },
+  },
+];
 
 const formatCurrency = (value) => BRL.format(Number(value || 0));
 const formatDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString("pt-BR");
@@ -68,6 +138,7 @@ async function fetchJson(path) {
 
 export default function App() {
   const [days, setDays] = useState(30);
+  const [theme, setTheme] = useState("rose");
   const [overview, setOverview] = useState(null);
   const [categories, setCategories] = useState(null);
   const [series, setSeries] = useState(null);
@@ -147,6 +218,26 @@ export default function App() {
   const categoryRows = categories?.categories || [];
   const topCategories = categoryRows.slice(0, 6);
   const dailySeries = series?.series || [];
+  const currentTheme = THEME_OPTIONS.find((option) => option.value === theme) || THEME_OPTIONS[0];
+  const chartColors = currentTheme.colors.chartPalette;
+  const themeStyle = {
+    "--accent-50": currentTheme.colors.accent50,
+    "--accent-100": currentTheme.colors.accent100,
+    "--accent-200": currentTheme.colors.accent200,
+    "--accent-300": currentTheme.colors.accent300,
+    "--accent-500": currentTheme.colors.accent500,
+    "--accent-600": currentTheme.colors.accent600,
+    "--accent-700": currentTheme.colors.accent700,
+    "--ink-900": currentTheme.colors.ink900,
+    "--ink-700": currentTheme.colors.ink700,
+    "--border": currentTheme.colors.border,
+    "--shadow": currentTheme.colors.shadow,
+    "--hero-start": currentTheme.colors.heroStart,
+    "--hero-mid": currentTheme.colors.heroMid,
+    "--hero-end": currentTheme.colors.heroEnd,
+    "--gradient-a": currentTheme.colors.gradientA,
+    "--gradient-b": currentTheme.colors.gradientB,
+  };
   const expenses = expensesData?.expenses || [];
   const availableMonths = expensesData?.available_months || [];
   const selectedMonthLabel = formatMonthLabel(expensesData?.selected_month || selectedMonth);
@@ -174,7 +265,7 @@ export default function App() {
   }, [expenses]);
 
   return (
-    <div className="page">
+    <div className="page" style={themeStyle}>
       <div className="hero">
         <p className="hero-label">FinanZap Analytics</p>
         <h1>Seus gastos, agora com visao estrategica</h1>
@@ -195,6 +286,16 @@ export default function App() {
         <div className="field">
           <label>Numero na URL</label>
           <div className="identity-box">{phoneNumber || "Nao informado"}</div>
+        </div>
+        <div className="field">
+          <label htmlFor="theme">Tema principal</label>
+          <select id="theme" value={theme} onChange={(event) => setTheme(event.target.value)}>
+            {THEME_OPTIONS.map((option) => (
+              <option key={option.value} value={option.value}>
+                {option.label}
+              </option>
+            ))}
+          </select>
         </div>
       </section>
 
@@ -238,19 +339,19 @@ export default function App() {
                 <AreaChart data={dailySeries}>
                   <defs>
                     <linearGradient id="areaPink" x1="0" y1="0" x2="0" y2="1">
-                      <stop offset="5%" stopColor="#ec4899" stopOpacity={0.6} />
-                      <stop offset="95%" stopColor="#ec4899" stopOpacity={0.05} />
+                      <stop offset="5%" stopColor={chartColors[0]} stopOpacity={0.6} />
+                      <stop offset="95%" stopColor={chartColors[0]} stopOpacity={0.05} />
                     </linearGradient>
                   </defs>
-                  <CartesianGrid strokeDasharray="4 4" stroke="#fbcfe8" />
-                  <XAxis dataKey="date" tickFormatter={formatDate} stroke="#be185d" />
-                  <YAxis stroke="#be185d" />
+                  <CartesianGrid strokeDasharray="4 4" stroke="var(--accent-200)" />
+                  <XAxis dataKey="date" tickFormatter={formatDate} stroke="var(--accent-700)" />
+                  <YAxis stroke="var(--accent-700)" />
                   <Tooltip
                     formatter={(value) => formatCurrency(value)}
                     labelFormatter={(label) => `Data: ${formatDate(label)}`}
-                    contentStyle={{ borderRadius: 14, border: "1px solid #f9a8d4" }}
+                    contentStyle={{ borderRadius: 14, border: "1px solid var(--accent-300)" }}
                   />
-                  <Area type="monotone" dataKey="amount" stroke="#db2777" fill="url(#areaPink)" strokeWidth={3} />
+                  <Area type="monotone" dataKey="amount" stroke={chartColors[0]} fill="url(#areaPink)" strokeWidth={3} />
                 </AreaChart>
               </ResponsiveContainer>
             </article>
@@ -272,7 +373,7 @@ export default function App() {
                       paddingAngle={2}
                     >
                       {categoryRows.map((entry, index) => (
-                        <Cell key={`${entry.category}-${index}`} fill={PINK_COLORS[index % PINK_COLORS.length]} />
+                        <Cell key={`${entry.category}-${index}`} fill={chartColors[index % chartColors.length]} />
                       ))}
                     </Pie>
                   </PieChart>
@@ -287,13 +388,13 @@ export default function App() {
               ) : (
                 <ResponsiveContainer width="100%" height={320}>
                   <BarChart data={topCategories} layout="vertical" margin={{ left: 16 }}>
-                    <CartesianGrid strokeDasharray="4 4" stroke="#fbcfe8" />
-                    <XAxis type="number" stroke="#be185d" tickFormatter={(value) => `R$ ${Number(value).toFixed(0)}`} />
-                    <YAxis dataKey="category" type="category" stroke="#be185d" width={90} />
+                    <CartesianGrid strokeDasharray="4 4" stroke="var(--accent-200)" />
+                    <XAxis type="number" stroke="var(--accent-700)" tickFormatter={(value) => `R$ ${Number(value).toFixed(0)}`} />
+                    <YAxis dataKey="category" type="category" stroke="var(--accent-700)" width={90} />
                     <Tooltip formatter={(value) => formatCurrency(value)} />
                     <Bar dataKey="amount" radius={[0, 8, 8, 0]}>
                       {topCategories.map((entry, index) => (
-                        <Cell key={`${entry.category}-${index}`} fill={PINK_COLORS[index % PINK_COLORS.length]} />
+                        <Cell key={`${entry.category}-${index}`} fill={chartColors[index % chartColors.length]} />
                       ))}
                     </Bar>
                   </BarChart>
