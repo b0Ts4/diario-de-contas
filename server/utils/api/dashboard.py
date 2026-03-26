@@ -53,6 +53,29 @@ def _period(days: int) -> tuple[date, date]:
     return start_date, end_date
 
 
+def _parse_month(month: str | None) -> tuple[int, int] | None:
+    if not month:
+        return None
+
+    try:
+        year_str, month_str = month.split("-", 1)
+        year = int(year_str)
+        month_number = int(month_str)
+    except (ValueError, AttributeError):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="month deve estar no formato YYYY-MM",
+        ) from None
+
+    if month_number < 1 or month_number > 12:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="month deve estar no formato YYYY-MM",
+        )
+
+    return year, month_number
+
+
 @dashboard_router.get("/overview")
 def get_overview(
     phone_number: str = Query(..., min_length=8, max_length=32),
@@ -251,6 +274,93 @@ def get_recent(
     ]
 
     return {"user": user, "count": len(expenses), "expenses": expenses}
+
+
+@dashboard_router.get("/expenses")
+def get_expenses(
+    phone_number: str = Query(..., min_length=8, max_length=32),
+    month: str | None = Query(None, pattern=r"^\d{4}-\d{2}$"),
+) -> dict:
+    user = _resolve_user(phone_number)
+    selected_month = _parse_month(month)
+
+    session_factory = get_session()
+    with session_factory() as session:
+        available_months_stmt = (
+            select(
+                func.extract("year", Expense.spent_at).label("year"),
+                func.extract("month", Expense.spent_at).label("month"),
+            )
+            .where(Expense.user_id == user["id"])
+            .group_by(
+                func.extract("year", Expense.spent_at),
+                func.extract("month", Expense.spent_at),
+            )
+            .order_by(
+                func.extract("year", Expense.spent_at).desc(),
+                func.extract("month", Expense.spent_at).desc(),
+            )
+        )
+        available_month_rows = session.execute(available_months_stmt).all()
+        available_months = [f"{int(row.year):04d}-{int(row.month):02d}" for row in available_month_rows]
+
+        if selected_month is None and available_months:
+            selected_value = available_months[0]
+            selected_month = _parse_month(selected_value)
+        else:
+            selected_value = month
+
+        filters = [Expense.user_id == user["id"]]
+        if selected_month is not None:
+            filters.extend(
+                [
+                    func.extract("year", Expense.spent_at) == selected_month[0],
+                    func.extract("month", Expense.spent_at) == selected_month[1],
+                ]
+            )
+
+        stmt = (
+            select(
+                Expense.id,
+                Expense.description,
+                Expense.category,
+                Expense.amount,
+                Expense.currency,
+                Expense.source_type,
+                Expense.spent_at,
+                Label.name.label("label_name"),
+            )
+            .outerjoin(ExpenseLabel, ExpenseLabel.expense_id == Expense.id)
+            .outerjoin(Label, Label.id == ExpenseLabel.label_id)
+            .where(*filters)
+            .order_by(Expense.spent_at.desc(), Expense.id.desc())
+        )
+        rows = session.execute(stmt).all()
+
+    expenses = [
+        {
+            "id": row.id,
+            "description": row.description,
+            "category": row.category,
+            "amount": round(_as_float(row.amount), 2),
+            "currency": row.currency,
+            "source_type": row.source_type,
+            "spent_at": row.spent_at.isoformat(),
+            "label_name": row.label_name,
+        }
+        for row in rows
+    ]
+
+    total_amount = round(sum(item["amount"] for item in expenses), 2)
+
+    return {
+        "user": user,
+        "selected_month": selected_value,
+        "available_months": available_months,
+        "count": len(expenses),
+        "total_amount": total_amount,
+        "expenses": expenses,
+    }
 
 
 @dashboard_router.get("/users")

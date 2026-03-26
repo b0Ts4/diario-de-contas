@@ -28,6 +28,16 @@ const PINK_COLORS = ["#ec4899", "#f472b6", "#f9a8d4", "#f43f5e", "#fb7185", "#ff
 
 const formatCurrency = (value) => BRL.format(Number(value || 0));
 const formatDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString("pt-BR");
+const formatMonthLabel = (value) => {
+  if (!value) {
+    return "Todos os meses";
+  }
+  const [year, month] = value.split("-");
+  return new Date(Number(year), Number(month) - 1, 1).toLocaleDateString("pt-BR", {
+    month: "long",
+    year: "numeric",
+  });
+};
 
 function getPhoneNumberFromUrl() {
   if (typeof window === "undefined") {
@@ -51,7 +61,8 @@ export default function App() {
   const [overview, setOverview] = useState(null);
   const [categories, setCategories] = useState(null);
   const [series, setSeries] = useState(null);
-  const [recent, setRecent] = useState([]);
+  const [expensesData, setExpensesData] = useState({ expenses: [], available_months: [], selected_month: "", count: 0, total_amount: 0 });
+  const [selectedMonth, setSelectedMonth] = useState("");
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [phoneNumber] = useState(getPhoneNumberFromUrl());
@@ -63,13 +74,22 @@ export default function App() {
     return params.toString();
   }, [days, phoneNumber]);
 
+  const expensesQueryString = useMemo(() => {
+    const params = new URLSearchParams();
+    params.set("phone_number", phoneNumber);
+    if (selectedMonth) {
+      params.set("month", selectedMonth);
+    }
+    return params.toString();
+  }, [phoneNumber, selectedMonth]);
+
   useEffect(() => {
     if (!phoneNumber) {
       setLoading(false);
       setOverview(null);
       setCategories(null);
       setSeries(null);
-      setRecent([]);
+      setExpensesData({ expenses: [], available_months: [], selected_month: "", count: 0, total_amount: 0 });
       return;
     }
 
@@ -83,7 +103,7 @@ export default function App() {
           fetchJson(`/dashboard/overview?${queryString}`),
           fetchJson(`/dashboard/by-category?${queryString}`),
           fetchJson(`/dashboard/daily-series?${queryString}`),
-          fetchJson(`/dashboard/recent?limit=12&phone_number=${encodeURIComponent(phoneNumber)}`),
+          fetchJson(`/dashboard/expenses?${expensesQueryString}`),
         ]);
 
         if (!isActive) {
@@ -93,7 +113,10 @@ export default function App() {
         setOverview(overviewResult);
         setCategories(categoryResult);
         setSeries(seriesResult);
-        setRecent(recentResult.expenses || []);
+        setExpensesData(recentResult);
+        if (!selectedMonth && recentResult.selected_month) {
+          setSelectedMonth(recentResult.selected_month);
+        }
       } catch (err) {
         if (isActive) {
           setError(err.message);
@@ -109,12 +132,15 @@ export default function App() {
     return () => {
       isActive = false;
     };
-  }, [queryString, phoneNumber]);
+  }, [queryString, phoneNumber, expensesQueryString, selectedMonth]);
 
   const categoryRows = categories?.categories || [];
   const topCategories = categoryRows.slice(0, 6);
   const dailySeries = series?.series || [];
   const hasData = (overview?.totals?.transactions || 0) > 0;
+  const expenses = expensesData?.expenses || [];
+  const availableMonths = expensesData?.available_months || [];
+  const selectedMonthLabel = formatMonthLabel(expensesData?.selected_month || selectedMonth);
 
   return (
     <div className="page">
@@ -138,6 +164,22 @@ export default function App() {
         <div className="field">
           <label>Numero na URL</label>
           <div className="identity-box">{phoneNumber || "Nao informado"}</div>
+        </div>
+        <div className="field">
+          <label htmlFor="month">Mes dos lancamentos</label>
+          <select
+            id="month"
+            value={selectedMonth}
+            onChange={(event) => setSelectedMonth(event.target.value)}
+            disabled={!phoneNumber || availableMonths.length === 0}
+          >
+            {availableMonths.length === 0 && <option value="">Sem meses disponiveis</option>}
+            {availableMonths.map((month) => (
+              <option key={month} value={month}>
+                {formatMonthLabel(month)}
+              </option>
+            ))}
+          </select>
         </div>
       </section>
 
@@ -247,8 +289,11 @@ export default function App() {
 
           <section className="panel table-card">
             <div className="table-header">
-              <h2>Ultimos lancamentos</h2>
-              <span>{hasData ? `${recent.length} exibidos` : "sem movimentacao no periodo"}</span>
+              <div>
+                <h2>Todos os lancamentos</h2>
+                <span>{selectedMonthLabel}</span>
+              </div>
+              <span>{expenses.length > 0 ? `${expensesData.count} lancamentos · ${formatCurrency(expensesData.total_amount)}` : "sem movimentacao no mes"}</span>
             </div>
             <div className="table-wrap">
               <table>
@@ -263,7 +308,7 @@ export default function App() {
                   </tr>
                 </thead>
                 <tbody>
-                  {recent.map((item) => (
+                  {expenses.map((item) => (
                     <tr key={item.id}>
                       <td>{formatDate(item.spent_at)}</td>
                       <td>{item.description}</td>
@@ -273,10 +318,10 @@ export default function App() {
                       <td>{item.source_type}</td>
                     </tr>
                   ))}
-                  {recent.length === 0 && (
+                  {expenses.length === 0 && (
                     <tr>
                       <td colSpan={6} className="muted">
-                        Nenhum lancamento encontrado.
+                        Nenhum lancamento encontrado para esse mes.
                       </td>
                     </tr>
                   )}

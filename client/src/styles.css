@@ -189,6 +189,12 @@ body {
   justify-content: space-between;
   align-items: center;
   gap: 10px;
+  flex-wrap: wrap;
+}
+
+.table-header > div {
+  display: grid;
+  gap: 4px;
 }
 
 .table-header span {
@@ -237,5 +243,20 @@ td {
 @media (max-width: 960px) {
   .chart-grid {
     grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 640px) {
+  .page {
+    padding: 18px 12px 28px;
+  }
+
+  .hero {
+    padding: 24px 20px;
+  }
+
+  th,
+  td {
+    padding: 8px;
   }
 }
