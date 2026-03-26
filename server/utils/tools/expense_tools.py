@@ -241,14 +241,16 @@ class ExpenseDiaryTools(Toolkit):
                 label = labels.create(user_id=user.id, name=normalized_name)
                 created = True
 
+            expense_id = latest_expense.id
+            label_payload = {"id": label.id, "name": label.name}
             expenses.set_label(expense_id=latest_expense.id, label_id=label.id)
             session.commit()
 
         return {
             "ok": True,
             "phone_number": phone,
-            "expense_id": latest_expense.id,
-            "label": {"id": label.id, "name": label.name},
+            "expense_id": expense_id,
+            "label": label_payload,
             "label_created": created,
         }
 
@@ -283,14 +285,16 @@ class ExpenseDiaryTools(Toolkit):
                     ],
                 }
 
+            expense_id = latest_expense.id
+            label_payload = {"id": label.id, "name": label.name, "index": label_index}
             expenses.set_label(expense_id=latest_expense.id, label_id=label.id)
             session.commit()
 
         return {
             "ok": True,
             "phone_number": phone,
-            "expense_id": latest_expense.id,
-            "label": {"id": label.id, "name": label.name, "index": label_index},
+            "expense_id": expense_id,
+            "label": label_payload,
         }
 
     def get_daily_summary(self, run_context: Optional[RunContext] = None, target_date: Optional[str] = None) -> dict:
