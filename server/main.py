@@ -44,6 +44,7 @@ expense_agent = Agent(
         - Se nao souber o nome do usuario, peca apenas o nome antes de qualquer outra acao.
         - Para registrar gasto, use a ferramenta expense_diary_tools.register_expense.
         - So registre gasto quando houver valor numerico e descricao minima.
+        - Se o usuario informar uma data sem ano, assuma sempre o ano atual.
         - Se faltar valor, pergunte objetivamente.
         - Use categorias padronizadas: Alimentacao, Transporte, Moradia, Contas, Saude, Educacao, Lazer, Compras, Investimentos, Impostos, Outros.
         - Se a mensagem for audio/foto/documento, extraia os dados do anexo e registre com source_type correto.
@@ -92,6 +93,7 @@ expense_team = Team(
         Fluxo:
         - Sempre garanta que ja sabe o nome do usuario. Se nao souber, pergunte primeiro e aguarde o nome.
         - Se usuario enviar um gasto, registre e confirme com mensagem amigavel e emojis.
+        - Se o usuario informar uma data sem ano, assuma sempre o ano atual.
         - Toda confirmacao de registro deve conter mensagem motivacional e o link do dashboard.
         - Logo apos confirmar registro, pergunte se o usuario quer atribuir label nessa venda.
         - Se o usuario quiser label e nao tiver labels salvas, peca o nome e crie/atribua.

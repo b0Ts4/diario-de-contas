@@ -398,6 +398,13 @@ class ExpenseDiaryTools(Toolkit):
                 return datetime.strptime(cleaned, pattern).date()
             except ValueError:
                 continue
+
+        for pattern in ("%d/%m", "%d-%m"):
+            try:
+                parsed = datetime.strptime(cleaned, pattern)
+                return date(self._get_current_year(), parsed.month, parsed.day)
+            except ValueError:
+                continue
         return date.today()
 
     def _parse_month(self, value: Optional[str]) -> tuple[int, int]:
@@ -434,3 +441,6 @@ class ExpenseDiaryTools(Toolkit):
     def _get_motivational_message(self, expense_id: int) -> str:
         index = (expense_id - 1) % len(self.MOTIVATIONAL_MESSAGES)
         return self.MOTIVATIONAL_MESSAGES[index]
+
+    def _get_current_year(self) -> int:
+        return date.today().year

@@ -184,49 +184,198 @@ body {
   padding: 14px;
 }
 
-.table-header {
+.expenses-layout {
+  margin-top: 14px;
+  display: grid;
+  grid-template-columns: minmax(280px, 340px) minmax(0, 1fr);
+  gap: 14px;
+}
+
+.expense-summary-card,
+.expense-feed-card {
+  padding: 18px;
+}
+
+.expense-summary-card {
+  position: sticky;
+  top: 16px;
+  display: grid;
+  gap: 18px;
+  align-self: start;
+}
+
+.expense-summary-header,
+.expense-feed-header,
+.expense-group-header,
+.expense-main {
   display: flex;
   justify-content: space-between;
-  align-items: center;
-  gap: 10px;
-  flex-wrap: wrap;
+  gap: 12px;
+  align-items: flex-start;
 }
 
-.table-header > div {
+.section-eyebrow {
+  margin: 0 0 6px;
+  color: var(--rose-600);
+  font-size: 0.78rem;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  font-weight: 700;
+}
+
+.expense-summary-header h2,
+.expense-feed-header h2,
+.expense-group-header h3 {
+  margin: 0;
+}
+
+.month-badge {
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, rgba(236, 72, 153, 0.12), rgba(190, 24, 93, 0.18));
+  color: var(--rose-700);
+  font-size: 0.84rem;
+  font-weight: 700;
+}
+
+.expense-stat-grid {
   display: grid;
-  gap: 4px;
+  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 
-.table-header span {
+.expense-stat {
+  padding: 14px;
+  border-radius: 16px;
+  background: rgba(255, 255, 255, 0.86);
+  border: 1px solid rgba(249, 168, 212, 0.9);
+  display: grid;
+  gap: 6px;
+}
+
+.expense-stat span,
+.expense-summary-note,
+.expense-feed-header span,
+.expense-group-header span,
+.expense-value span {
   color: rgba(112, 26, 117, 0.75);
   font-size: 0.88rem;
 }
 
-.table-wrap {
-  overflow-x: auto;
+.expense-stat strong {
+  font-size: 1.15rem;
 }
 
-table {
-  width: 100%;
-  border-collapse: collapse;
-  margin-top: 8px;
+.expense-summary-note {
+  margin: 0;
+  line-height: 1.5;
 }
 
-th,
-td {
-  text-align: left;
-  padding: 10px;
-  border-bottom: 1px solid rgba(251, 207, 232, 0.9);
+.expense-feed-card {
+  display: grid;
+  gap: 16px;
 }
 
-th {
-  color: var(--ink-700);
-  font-size: 0.84rem;
+.expense-groups {
+  display: grid;
+  gap: 14px;
+}
+
+.expense-group {
+  border-radius: 18px;
+  border: 1px solid rgba(249, 168, 212, 0.7);
+  background: rgba(255, 255, 255, 0.72);
+  overflow: hidden;
+}
+
+.expense-group-header {
+  padding: 16px 18px;
+  background: linear-gradient(180deg, rgba(255, 241, 248, 0.92), rgba(255, 255, 255, 0.8));
+  border-bottom: 1px solid rgba(249, 168, 212, 0.6);
+}
+
+.expense-group-header strong {
+  font-size: 1rem;
+}
+
+.expense-list {
+  display: grid;
+}
+
+.expense-item + .expense-item {
+  border-top: 1px solid rgba(251, 207, 232, 0.8);
+}
+
+.expense-item {
+  padding: 16px 18px;
+}
+
+.expense-main {
+  align-items: center;
+}
+
+.expense-copy {
+  display: grid;
+  gap: 8px;
+}
+
+.expense-copy strong,
+.expense-value strong {
+  font-size: 1rem;
+}
+
+.expense-meta {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.pill {
+  padding: 6px 10px;
+  border-radius: 999px;
+  font-size: 0.8rem;
   font-weight: 600;
 }
 
-td {
-  font-size: 0.93rem;
+.pill-category {
+  background: rgba(236, 72, 153, 0.12);
+  color: var(--rose-700);
+}
+
+.pill-label {
+  background: rgba(74, 4, 78, 0.08);
+  color: var(--ink-900);
+}
+
+.pill-source {
+  background: rgba(255, 255, 255, 0.92);
+  color: rgba(112, 26, 117, 0.82);
+  border: 1px solid rgba(249, 168, 212, 0.8);
+}
+
+.expense-value {
+  min-width: 132px;
+  text-align: right;
+  display: grid;
+  gap: 4px;
+}
+
+.empty-expenses {
+  border-radius: 18px;
+  padding: 28px 20px;
+  text-align: center;
+  background: linear-gradient(180deg, rgba(255, 241, 248, 0.7), rgba(255, 255, 255, 0.85));
+  border: 1px dashed rgba(236, 72, 153, 0.35);
+}
+
+.empty-expenses strong,
+.empty-expenses p {
+  margin: 0;
+}
+
+.empty-expenses p {
+  margin-top: 8px;
+  color: rgba(112, 26, 117, 0.75);
 }
 
 @keyframes reveal {
@@ -244,6 +393,14 @@ td {
   .chart-grid {
     grid-template-columns: 1fr;
   }
+
+  .expenses-layout {
+    grid-template-columns: 1fr;
+  }
+
+  .expense-summary-card {
+    position: static;
+  }
 }
 
 @media (max-width: 640px) {
@@ -255,8 +412,25 @@ td {
     padding: 24px 20px;
   }
 
-  th,
-  td {
-    padding: 8px;
+  .expense-summary-card,
+  .expense-feed-card {
+    padding: 14px;
+  }
+
+  .expense-stat-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .expense-summary-header,
+  .expense-feed-header,
+  .expense-group-header,
+  .expense-main {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .expense-value {
+    min-width: 0;
+    text-align: left;
   }
 }

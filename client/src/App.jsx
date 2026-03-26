@@ -28,6 +28,16 @@ const PINK_COLORS = ["#ec4899", "#f472b6", "#f9a8d4", "#f43f5e", "#fb7185", "#ff
 
 const formatCurrency = (value) => BRL.format(Number(value || 0));
 const formatDate = (value) => new Date(`${value}T00:00:00`).toLocaleDateString("pt-BR");
+const formatSourceType = (value) => {
+  const labels = {
+    text: "Texto",
+    audio: "Audio",
+    image: "Imagem",
+    document: "Documento",
+    video: "Video",
+  };
+  return labels[value] || value || "Nao informado";
+};
 const formatMonthLabel = (value) => {
   if (!value) {
     return "Todos os meses";
@@ -137,10 +147,31 @@ export default function App() {
   const categoryRows = categories?.categories || [];
   const topCategories = categoryRows.slice(0, 6);
   const dailySeries = series?.series || [];
-  const hasData = (overview?.totals?.transactions || 0) > 0;
   const expenses = expensesData?.expenses || [];
   const availableMonths = expensesData?.available_months || [];
   const selectedMonthLabel = formatMonthLabel(expensesData?.selected_month || selectedMonth);
+  const averageExpense = expenses.length > 0 ? expensesData.total_amount / expenses.length : 0;
+  const uniqueCategories = new Set(expenses.map((item) => item.category)).size;
+  const groupedExpenses = useMemo(() => {
+    const groups = [];
+
+    expenses.forEach((item) => {
+      const lastGroup = groups[groups.length - 1];
+      if (!lastGroup || lastGroup.date !== item.spent_at) {
+        groups.push({
+          date: item.spent_at,
+          total: item.amount,
+          items: [item],
+        });
+        return;
+      }
+
+      lastGroup.total += item.amount;
+      lastGroup.items.push(item);
+    });
+
+    return groups;
+  }, [expenses]);
 
   return (
     <div className="page">
@@ -164,22 +195,6 @@ export default function App() {
         <div className="field">
           <label>Numero na URL</label>
           <div className="identity-box">{phoneNumber || "Nao informado"}</div>
-        </div>
-        <div className="field">
-          <label htmlFor="month">Mes dos lancamentos</label>
-          <select
-            id="month"
-            value={selectedMonth}
-            onChange={(event) => setSelectedMonth(event.target.value)}
-            disabled={!phoneNumber || availableMonths.length === 0}
-          >
-            {availableMonths.length === 0 && <option value="">Sem meses disponiveis</option>}
-            {availableMonths.map((month) => (
-              <option key={month} value={month}>
-                {formatMonthLabel(month)}
-              </option>
-            ))}
-          </select>
         </div>
       </section>
 
@@ -287,47 +302,108 @@ export default function App() {
             </article>
           </section>
 
-          <section className="panel table-card">
-            <div className="table-header">
-              <div>
-                <h2>Todos os lancamentos</h2>
-                <span>{selectedMonthLabel}</span>
+          <section className="expenses-layout">
+            <aside className="panel expense-summary-card">
+              <div className="expense-summary-header">
+                <div>
+                  <p className="section-eyebrow">Extrato completo</p>
+                  <h2>Lancamentos do mes</h2>
+                </div>
+                <span className="month-badge">{selectedMonthLabel}</span>
               </div>
-              <span>{expenses.length > 0 ? `${expensesData.count} lancamentos · ${formatCurrency(expensesData.total_amount)}` : "sem movimentacao no mes"}</span>
-            </div>
-            <div className="table-wrap">
-              <table>
-                <thead>
-                  <tr>
-                    <th>Data</th>
-                    <th>Descricao</th>
-                    <th>Categoria</th>
-                    <th>Label</th>
-                    <th>Valor</th>
-                    <th>Origem</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {expenses.map((item) => (
-                    <tr key={item.id}>
-                      <td>{formatDate(item.spent_at)}</td>
-                      <td>{item.description}</td>
-                      <td>{item.category}</td>
-                      <td>{item.label_name || "-"}</td>
-                      <td>{formatCurrency(item.amount)}</td>
-                      <td>{item.source_type}</td>
-                    </tr>
+
+              <div className="field">
+                <label htmlFor="month">Mes exibido</label>
+                <select
+                  id="month"
+                  value={selectedMonth}
+                  onChange={(event) => setSelectedMonth(event.target.value)}
+                  disabled={!phoneNumber || availableMonths.length === 0}
+                >
+                  {availableMonths.length === 0 && <option value="">Sem meses disponiveis</option>}
+                  {availableMonths.map((month) => (
+                    <option key={month} value={month}>
+                      {formatMonthLabel(month)}
+                    </option>
                   ))}
-                  {expenses.length === 0 && (
-                    <tr>
-                      <td colSpan={6} className="muted">
-                        Nenhum lancamento encontrado para esse mes.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
+                </select>
+              </div>
+
+              <div className="expense-stat-grid">
+                <article className="expense-stat">
+                  <span>Total do mes</span>
+                  <strong>{formatCurrency(expensesData.total_amount)}</strong>
+                </article>
+                <article className="expense-stat">
+                  <span>Lancamentos</span>
+                  <strong>{expensesData.count}</strong>
+                </article>
+                <article className="expense-stat">
+                  <span>Ticket medio</span>
+                  <strong>{formatCurrency(averageExpense)}</strong>
+                </article>
+                <article className="expense-stat">
+                  <span>Categorias</span>
+                  <strong>{uniqueCategories}</strong>
+                </article>
+              </div>
+
+              <p className="expense-summary-note">
+                Navegue por um mes por vez. Os lancamentos aparecem agrupados por dia para facilitar conferencia e leitura rapida.
+              </p>
+            </aside>
+
+            <section className="panel expense-feed-card">
+              <div className="expense-feed-header">
+                <div>
+                  <p className="section-eyebrow">Timeline financeira</p>
+                  <h2>Todos os lancamentos</h2>
+                </div>
+                <span>{expenses.length > 0 ? `${expensesData.count} itens encontrados` : "Sem movimentacao no periodo"}</span>
+              </div>
+
+              {groupedExpenses.length === 0 ? (
+                <div className="empty-expenses">
+                  <strong>Nenhum lancamento encontrado</strong>
+                  <p>Selecione outro mes para visualizar despesas ja registradas.</p>
+                </div>
+              ) : (
+                <div className="expense-groups">
+                  {groupedExpenses.map((group) => (
+                    <section key={group.date} className="expense-group">
+                      <div className="expense-group-header">
+                        <div>
+                          <h3>{formatDate(group.date)}</h3>
+                          <span>{group.items.length} lancamento(s)</span>
+                        </div>
+                        <strong>{formatCurrency(group.total)}</strong>
+                      </div>
+
+                      <div className="expense-list">
+                        {group.items.map((item) => (
+                          <article key={item.id} className="expense-item">
+                            <div className="expense-main">
+                              <div className="expense-copy">
+                                <strong>{item.description}</strong>
+                                <div className="expense-meta">
+                                  <span className="pill pill-category">{item.category}</span>
+                                  {item.label_name && <span className="pill pill-label">{item.label_name}</span>}
+                                  <span className="pill pill-source">{formatSourceType(item.source_type)}</span>
+                                </div>
+                              </div>
+                              <div className="expense-value">
+                                <strong>{formatCurrency(item.amount)}</strong>
+                                <span>gasto registrado</span>
+                              </div>
+                            </div>
+                          </article>
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                </div>
+              )}
+            </section>
           </section>
         </>
       )}
